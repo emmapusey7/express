@@ -46,6 +46,7 @@ app.get('/{apple}pie/:count', (req, res) => {
     res.send(`Pie requested: ${count}`);
 });
 
+//http://localhost:3000/somefly
 app.get(/.*fly$/, function (req, res) {
     res.send('/.*fly$/')
 });
