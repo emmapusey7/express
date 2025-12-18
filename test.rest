@@ -1,0 +1,20 @@
+### main page
+GET http://localhost:3000/
+
+### test post request to /user
+POST http://localhost:3000/user
+Content-Type: application/json
+
+{
+    "username": "Alice",
+    "age": 30,
+    "email": "alice@example.com" 
+}
+
+###
+GET http://localhost:3000/pie/15
+
+###
+GET http://localhost:3000/classTime/9am-5pm
+
+###
