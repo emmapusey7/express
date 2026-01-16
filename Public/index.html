@@ -1,19 +1,298 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset ="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Document</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Collectible Card Game API - Playground</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width: 1000px; margin: 2rem; }
+    section { border: 1px solid #ddd; padding: 1rem; margin-bottom: 1rem; }
+    label { display:block; margin-top: .5rem }
+    input, select, textarea { padding: .4rem; width: 100%; max-width: 420px }
+    button { margin-top: .6rem; padding: .5rem 1rem }
+    pre { background:#f4f4f4; padding: .8rem; white-space: pre-wrap }
+    .row { display:flex; gap:1rem; align-items:flex-start }
+    .col { flex:1 }
+  </style>
 </head>
 <body>
-  <h1>Hello, world!</h1>
-  <p>This is an html document</p>
-<a href="http://localhost:3000/pie/15">Link to Pie 15</a>
-<a href="http://localhost:3000/classTime/9am-5pm">Link to Class Time</a>
-<a href="http://localhost:3000/fly">Link to Fly</a>
-<form action="/user" method="post">
-    <input type="text" name="username" placeholder="Enter your name">
-    <button type="submit">submit</button>
-</form>
+  <h1>Collectible Card Game API - Playground</h1>
+
+  <section>
+    <h2>Authentication</h2>
+
+    <form id="registerForm">
+      <h3>Register</h3>
+      <label>Username
+        <input type="text" id="r_username" name="r_username" required placeholder="example: ash_ketchum" />
+      </label>
+      <label>Password
+        <input type="password" id="r_password" name="r_password" required placeholder="example: P@ssw0rd" />
+      </label>
+      <button type="submit">Register & Login</button>
+    </form>
+
+    <hr />
+
+    <form id="tokenForm">
+      <h3>Login</h3>
+      <label>Username
+        <input type="text" id="username" name="username" required placeholder="example: ash_ketchum" />
+      </label>
+      <label>Password
+        <input type="password" id="password" name="password" required placeholder="example: P@ssw0rd" />
+      </label>
+      <button type="submit">Get Token</button>
+      <button type="button" id="clearToken">Clear Token</button>
+    </form>
+    <p id="tokenResult" aria-live="polite"></p>
+    <p>Stored token (localStorage):</p>
+    <pre id="storedToken">(none)</pre>
+  </section>
+
+  <section>
+    <h2>Cards - List / Filter</h2>
+    <div class="row">
+      <div class="col">
+        <label>Set
+          <input id="filterSet" placeholder="example: Base Set" />
+        </label>
+        <label>Type
+          <input id="filterType" placeholder="example: Creature" />
+        </label>
+        <label>Rarity
+          <input id="filterRarity" placeholder="example: Common" />
+        </label>
+        <button id="btnList">List Cards (apply filters)</button>
+      </div>
+      <div class="col">
+        <h4>Utility</h4>
+        <button id="btnSets">Get Sets</button>
+        <button id="btnTypes">Get Types</button>
+        <button id="btnRarities">Get Rarities</button>
+        <button id="btnCount">Get Card Count</button>
+        <button id="btnRandom">Get Random Card</button>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Create Card (protected)</h2>
+    <form id="createForm">
+      <label>Name <input id="c_name" required placeholder="example: Flame Drake" /></label>
+      <label>Rarity <input id="c_rarity" required placeholder="example: Rare" /></label>
+      <label>Type <input id="c_type" placeholder="example: Creature" /></label>
+      <label>Set <input id="c_set" placeholder="example: Base Set" /></label>
+      <label>Attack <input id="c_attack" type="number" placeholder="example: 5" /></label>
+      <label>Defense <input id="c_defense" type="number" placeholder="example: 3" /></label>
+      <label>Text <textarea id="c_text" placeholder="example: When Flame Drake enters the battlefield, deal 2 damage to target creature."></textarea></label>
+      <button type="submit">Create Card</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Update Card (protected)</h2>
+    <form id="updateForm">
+      <label>Card ID <input id="u_id" required placeholder="example: 1" /></label>
+      <label>Name <input id="u_name" placeholder="example: Flame Drake" /></label>
+      <label>Rarity <input id="u_rarity" placeholder="example: Rare" /></label>
+      <label>Type <input id="u_type" placeholder="example: Creature" /></label>
+      <label>Set <input id="u_set" placeholder="example: Base Set" /></label>
+      <label>Attack <input id="u_attack" type="number" placeholder="example: 6" /></label>
+      <label>Defense <input id="u_defense" type="number" placeholder="example: 4" /></label>
+      <label>Text <textarea id="u_text" placeholder="example: Updated text..."></textarea></label>
+      <button type="submit">Update Card</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Delete Card (protected)</h2>
+    <label>Card ID <input id="d_id" placeholder="example: 1" /></label>
+    <button id="btnDelete">Delete Card</button>
+  </section>
+
+  <section>
+    <h2>API Output</h2>
+    <pre id="apiOutput">(no output yet)</pre>
+  </section>
+
+  <script>
+    // Helper to show stored token
+    const stored = document.getElementById('storedToken');
+    const output = document.getElementById('apiOutput');
+    const tokenResult = document.getElementById('tokenResult');
+
+    function showStored() {
+      const t = localStorage.getItem('cgc_token');
+      stored.textContent = t || '(none)';
+    }
+    showStored();
+
+    async function apiRequest(method, path, body, needsAuth = false) {
+      const headers = { 'Content-Type': 'application/json' };
+      if (needsAuth) {
+        const token = localStorage.getItem('cgc_token');
+        if (!token) throw { status: 401, message: 'missing token' };
+        headers['Authorization'] = 'Bearer ' + token;
+      }
+      const opts = { method, headers };
+      if (body !== undefined) opts.body = JSON.stringify(body);
+
+      const res = await fetch(path, opts);
+      let data;
+      try { data = await res.json(); } catch (e) { data = await res.text(); }
+      if (!res.ok) throw { status: res.status, data };
+      return data;
+    }
+
+    function showOutput(obj) {
+      output.textContent = typeof obj === 'string' ? obj : JSON.stringify(obj, null, 2);
+    }
+
+    // Token (login) handler
+    document.getElementById('tokenForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      tokenResult.textContent = '';
+      const username = document.getElementById('username').value.trim();
+      const password = document.getElementById('password').value;
+      try {
+        const res = await apiRequest('POST', '/auth/login', { username, password }, false);
+        if (res.token) {
+          localStorage.setItem('cgc_token', res.token);
+          tokenResult.textContent = 'Token saved.';
+          showStored();
+        } else {
+          tokenResult.textContent = 'No token received.';
+        }
+      } catch (err) {
+        const msg = err.data && err.data.clientError ? err.data.clientError : (err.data && err.data.serverError ? err.data.serverError : JSON.stringify(err.data || err));
+        tokenResult.textContent = 'Error: ' + (msg || err.message || err.status);
+      }
+    });
+
+    // Clear token
+    document.getElementById('clearToken').addEventListener('click', () => {
+      localStorage.removeItem('cgc_token');
+      showStored();
+      tokenResult.textContent = 'Token cleared.';
+    });
+
+    // Register form (auto login on success)
+    document.getElementById('registerForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = document.getElementById('r_username').value.trim();
+      const password = document.getElementById('r_password').value;
+      try {
+        const res = await apiRequest('POST', '/auth/register', { username, password }, false);
+        if (res.token) {
+          localStorage.setItem('cgc_token', res.token);
+          tokenResult.textContent = 'Registered and logged in.';
+          showStored();
+        } else {
+          tokenResult.textContent = 'Registered but no token returned.';
+        }
+      } catch (err) {
+        const msg = err.data && err.data.clientError ? err.data.clientError : (err.data && err.data.serverError ? err.data.serverError : JSON.stringify(err.data || err));
+        tokenResult.textContent = 'Register error: ' + (msg || err.message || err.status);
+      }
+    });
+
+    // List / filter
+    document.getElementById('btnList').addEventListener('click', async () => {
+      const params = new URLSearchParams();
+      const s = document.getElementById('filterSet').value.trim();
+      const t = document.getElementById('filterType').value.trim();
+      const r = document.getElementById('filterRarity').value.trim();
+      if (s) params.append('set', s);
+      if (t) params.append('type', t);
+      if (r) params.append('rarity', r);
+      const url = '/cards' + (params.toString() ? ('?' + params.toString()) : '');
+      try {
+        const res = await apiRequest('GET', url);
+        showOutput(res);
+      } catch (err) {
+        showOutput(err.data || err);
+      }
+    });
+
+    // Utility buttons
+    document.getElementById('btnSets').addEventListener('click', async () => {
+      try { showOutput(await apiRequest('GET', '/cards/sets')); } catch (e) { showOutput(e.data || e); }
+    });
+    document.getElementById('btnTypes').addEventListener('click', async () => {
+      try { showOutput(await apiRequest('GET', '/cards/types')); } catch (e) { showOutput(e.data || e); }
+    });
+    document.getElementById('btnRarities').addEventListener('click', async () => {
+      try { showOutput(await apiRequest('GET', '/cards/rarities')); } catch (e) { showOutput(e.data || e); }
+    });
+    document.getElementById('btnCount').addEventListener('click', async () => {
+      try { showOutput(await apiRequest('GET', '/cards/count')); } catch (e) { showOutput(e.data || e); }
+    });
+    document.getElementById('btnRandom').addEventListener('click', async () => {
+      try { showOutput(await apiRequest('GET', '/cards/random')); } catch (e) { showOutput(e.data || e); }
+    });
+
+    // Create card
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const body = {
+        name: document.getElementById('c_name').value.trim(),
+        rarity: document.getElementById('c_rarity').value.trim(),
+        type: document.getElementById('c_type').value.trim(),
+        set: document.getElementById('c_set').value.trim(),
+        attack: Number(document.getElementById('c_attack').value) || 0,
+        defense: Number(document.getElementById('c_defense').value) || 0,
+        text: document.getElementById('c_text').value
+      };
+      try {
+        const res = await apiRequest('POST', '/cards/create', body, true);
+        showOutput(res);
+      } catch (err) {
+        showOutput(err.data || err);
+      }
+    });
+
+    // Update card
+    document.getElementById('updateForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('u_id').value.trim();
+      if (!id) return showOutput({ error: 'id required' });
+      const body = {};
+      const name = document.getElementById('u_name').value;
+      const rarity = document.getElementById('u_rarity').value;
+      const type = document.getElementById('u_type').value;
+      const set = document.getElementById('u_set').value;
+      const attack = document.getElementById('u_attack').value;
+      const defense = document.getElementById('u_defense').value;
+      const text = document.getElementById('u_text').value;
+      if (name !== '') body.name = name;
+      if (rarity !== '') body.rarity = rarity;
+      if (type !== '') body.type = type;
+      if (set !== '') body.set = set;
+      if (attack !== '') body.attack = Number(attack);
+      if (defense !== '') body.defense = Number(defense);
+      if (text !== '') body.text = text;
+
+      try {
+        const res = await apiRequest('PUT', '/cards/' + encodeURIComponent(id), body, true);
+        showOutput(res);
+      } catch (err) {
+        showOutput(err.data || err);
+      }
+    });
+
+    // Delete card
+    document.getElementById('btnDelete').addEventListener('click', async () => {
+      const id = document.getElementById('d_id').value.trim();
+      if (!id) return showOutput({ error: 'id required' });
+      try {
+        const res = await apiRequest('DELETE', '/cards/' + encodeURIComponent(id), undefined, true);
+        showOutput(res);
+      } catch (err) {
+        showOutput(err.data || err);
+      }
+    });
+
+  </script>
 </body>
 </html>

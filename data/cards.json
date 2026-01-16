@@ -1,0 +1,14 @@
+[
+  {
+    "id": 1,
+    "name": "Flame Drake",
+    "rarity": "rare",
+    "attack": 5,
+    "defense": 3,
+    "text": "When Flame Drake enters the battlefield, deal 2 damage to target creature.",
+    "ownerId": 1,
+    "ownerName": "starter",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "updatedAt": "2024-01-01T00:00:00.000Z"
+  }
+]
